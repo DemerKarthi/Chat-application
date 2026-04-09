@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Chat Test</title>
+</head>
+
+<body>
+
+    <h3>User Chat Test</h3>
+
+    <input id="receiverId" placeholder="Receiver ID" />
+    <br><br>
+
+    <input id="msg" placeholder="Type message" />
+    <button onclick="send()">Send</button>
+
+    <br><br>
+
+    <button onclick="markRead()">Mark as Read</button>
+
+    <p id="status"></p>
+
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+
+    <script>
+        const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjkwZGM1YjVjLTg2N2EtNGNhOC04ZWViLTRiMTAyNzNmZjhmZSIsImlhdCI6MTc3NTQ3MzczNiwiZXhwIjoxNzc1NDc3MzM2fQ.-3e5ASxGW0Md5e2LHSG-5ZZwe4MJIaeH8wl19slOD2s";
+
+        const socket = io("http://localhost:3000", {
+            auth: { token }
+        });
+
+        let receiverId = "";
+
+        socket.on("connect", () => {
+            console.log("Connected:", socket.id);
+        });
+
+        // 🔥 PRESENCE
+        socket.on("userOnline", (userId) => {
+            console.log("User Online:", userId);
+        });
+
+        socket.on("userOffline", (userId) => {
+            console.log("User Offline:", userId);
+        });
+
+        // 🔥 RECEIVE MESSAGE
+        socket.on("receiveMessage", (msg) => {
+            console.log("Received:", msg);
+        });
+
+        // 🔥 MESSAGE SENT ACK
+        socket.on("messageSent", (msg) => {
+            console.log("Sent:", msg);
+        });
+
+        // 🔥 TYPING
+        socket.on("typing", ({ senderId }) => {
+            document.getElementById("status").innerText = senderId + " is typing...";
+        });
+
+        socket.on("stopTyping", ({ senderId }) => {
+            document.getElementById("status").innerText = "";
+        });
+
+        // 🔥 READ RECEIPT
+        socket.on("messagesRead", ({ readerId }) => {
+            console.log("Messages read by:", readerId);
+        });
+
+        // SEND MESSAGE
+        function send() {
+            receiverId = document.getElementById("receiverId").value;
+
+            const content = document.getElementById("msg").value;
+
+            socket.emit("sendMessage", {
+                conversationId: receiverId,
+                content
+            });
+
+            socket.emit("stopTyping", { receiverId });
+
+            document.getElementById("msg").value = "";
+        }
+
+        // TYPING DETECTION
+        document.getElementById("msg").addEventListener("input", () => {
+            receiverId = document.getElementById("receiverId").value;
+
+            socket.emit("typing", { receiverId });
+
+            clearTimeout(window.typingTimer);
+
+            window.typingTimer = setTimeout(() => {
+                socket.emit("stopTyping", { receiverId });
+            }, 1000);
+        });
+
+        // MARK AS READ
+        function markRead() {
+            receiverId = document.getElementById("receiverId").value;
+
+            socket.emit("markAsRead", {
+                senderId: receiverId
+            });
+        }
+
+    </script>
+
+</body>
+
+</html>
