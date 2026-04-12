@@ -1,22 +1,25 @@
 const { Op } = require('sequelize');
 const Message = require('../models/Message.js');
 const Participant = require('../models/Participant.js');
+const User = require('../models/User.js');
 
 const userSocketMap = new Map();
 // userId => set of socket.id
-module.exports = (io) => {
+
+const socketHandler = (io) => {
     io.on('connection', (socket) => {
 
         const userId = socket.userId;
-        // userSocketMap.set(userId, socket.id);
         if (!userSocketMap.has(userId)) {
             userSocketMap.set(userId, new Set());
         }
 
         userSocketMap.get(userId).add(socket.id);
-        socket.broadcast.emit('userOnlinne', userId);
+        
+        // Emit updated list of all online users
+        io.emit('onlineUsers', Array.from(userSocketMap.keys()));
 
-        console.log("user connnected:", userId);
+        console.log("user connected:", userId);
 
         socket.on("joinConversation", ({ conversationId }) => {
             socket.join(conversationId);
@@ -122,14 +125,38 @@ module.exports = (io) => {
 
         })
 
-        socket.on('disconnect', () => {
-            userSocketMap.get(userId).delete(socket.id);
-            if (userSocketMap.get(userId).size === 0) {
-                userSocketMap.delete(userId);
-                socket.broadcast.emit('userOffline', userId);
+        socket.on('disconnect', async () => {
+            if (userSocketMap.has(userId)) {
+                userSocketMap.get(userId).delete(socket.id);
+                if (userSocketMap.get(userId).size === 0) {
+                    userSocketMap.delete(userId);
+                    
+                    try {
+                        const now = new Date();
+                        await User.update(
+                            { lastSeen: now },
+                            { where: { id: userId } }
+                        );
+                        socket.broadcast.emit('userLastSeenUpdated', {
+                            userId: userId,
+                            lastSeen: now
+                        });
+                    } catch (error) {
+                        console.error("Error updating lastSeen", error);
+                    }
+                }
+                
+                // Emit updated list
+                io.emit('onlineUsers', Array.from(userSocketMap.keys()));
             }
             console.log("user disconnected", userId);
         });
 
     });
 };
+
+socketHandler.isUserOnline = (userId) => {
+    return userSocketMap.has(userId);
+};
+
+module.exports = socketHandler;

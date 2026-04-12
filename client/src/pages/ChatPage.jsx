@@ -9,6 +9,8 @@ import "../styles/chat.css";
 function ChatPage() {
     const [activeChat, setActiveChat] = useState(null);
     const [isTyping, setIsTyping] = useState(false);
+    const [onlineUsers, setOnlineUsers] = useState([]);
+    const [userLastSeenMap, setUserLastSeenMap] = useState({});
     const typingTimeoutRef = useRef(null);
     const navigate = useNavigate();
 
@@ -20,8 +22,20 @@ function ChatPage() {
         socket.auth = { token };
         socket.connect();
 
-        return () => socket.disconnect();
-    }, []);
+        socket.on('onlineUsers', (users) => {
+            setOnlineUsers(users);
+        });
+
+        socket.on('userLastSeenUpdated', ({ userId: disconnectedUserId, lastSeen }) => {
+            setUserLastSeenMap(prev => ({ ...prev, [disconnectedUserId]: lastSeen }));
+        });
+
+        return () => {
+            socket.off('onlineUsers');
+            socket.off('userLastSeenUpdated');
+            socket.disconnect();
+        }
+    }, [token]);
 
     useEffect(() => {
         if (!activeChat) return;
@@ -54,16 +68,24 @@ function ChatPage() {
         localStorage.removeItem("token");
         window.location.href = "/login";
     };
-    console.log("activeChat", activeChat);
+
+    const partner = activeChat?.participants?.find(p => p.id !== userId);
+    const isOnline = partner && onlineUsers.includes(partner.id);
+    const displayLastSeen = partner ? (userLastSeenMap[partner.id] || partner.lastSeen) : null;
 
     return (
         <div className="chat-container">
-            <ChatList setActiveChat={setActiveChat} activeChat={activeChat} />
+            <ChatList setActiveChat={setActiveChat} activeChat={activeChat} onlineUsers={onlineUsers} />
 
             <div className="chat-main">
                 <div className="chat-header">
                     <div className="chat-title">
-                        {activeChat ? "Chat" : ""}
+                        {partner ? partner.username : (activeChat ? "Chat" : "")}
+                        {partner && (
+                            <span className={`header-status ${isOnline ? 'online-text' : 'offline-text'}`}>
+                                {isOnline ? 'Online' : (displayLastSeen ? `Last seen at ${new Date(displayLastSeen).toLocaleString()}` : 'Offline')}
+                            </span>
+                        )}
                         {isTyping && <div className="typing">Typing...</div>}
                     </div>
                     <div style={{ display: "flex", gap: "10px" }}>
@@ -74,7 +96,7 @@ function ChatPage() {
 
                 {activeChat ? (
                     <>
-                        <ChatWindow chat={activeChat} />
+                        <ChatWindow chat={activeChat} onlineUsers={onlineUsers} />
                         <MessageInput chat={activeChat} />
                     </>
                 ) : (

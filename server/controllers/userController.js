@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
 const User = require('../models/User.js');
+const { isUserOnline } = require('../socket/index.js');
 
 exports.searchUsers = async (req, res) => {
     try {
@@ -18,10 +19,15 @@ exports.searchUsers = async (req, res) => {
                     { phone: { [Op.like]: `%${q}%` } }
                 ]
             },
-            attributes: ['id', 'username', 'phone', 'profilePicture']
+            attributes: ['id', 'username', 'phone', 'profilePicture', 'lastSeen']
         });
 
-        res.status(200).json({ message: "Users fetched successfully", result: users });
+        const result = users.map(u => ({
+            ...u.toJSON(),
+            isOnline: isUserOnline(u.id)
+        }));
+
+        res.status(200).json({ message: "Users fetched successfully", result });
 
     } catch (error) {
         console.error(error);
@@ -34,14 +40,19 @@ exports.getCurrentUser = async (req, res) => {
         const userId = req.user.id;
         const user = await User.findOne({
             where: { id: userId },
-            attributes: ['id', 'username', 'phone', 'profilePicture']
+            attributes: ['id', 'username', 'phone', 'profilePicture', 'lastSeen']
         });
 
         if (!user) {
             return res.status(404).json({ message: "User not found" });
         }
 
-        res.status(200).json({ user });
+        const userData = {
+            ...user.toJSON(),
+            isOnline: isUserOnline(user.id)
+        };
+
+        res.status(200).json({ user: userData });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: "Internal server error", error: error.message });

@@ -3,6 +3,7 @@ const Conversation = require('../models/Conversation.js');
 const Participant = require('../models/Participant.js');
 const Message = require('../models/Message.js');
 const User = require('../models/User.js');
+const { isUserOnline } = require('../socket/index.js');
 
 exports.getOrCreateConversation = async (req, res) => {
     const { userId1, userId2 } = req.body;
@@ -71,14 +72,19 @@ exports.getUserConversations = async (req, res) => {
             const pUserIds = allParticipants.map(p => p.userId);
             const users = await User.findAll({
                 where: { id: pUserIds },
-                attributes: ['id', 'username', 'profilePicture']
+                attributes: ['id', 'username', 'profilePicture', 'lastSeen']
             });
+
+            const participantsWithStatus = users.map(u => ({
+                ...u.toJSON(),
+                isOnline: isUserOnline(u.id)
+            }));
 
             result.push({
                 conversationId,
                 lastMessage: lastMessage ? { content: lastMessage.content, createdAt: lastMessage.createdAt } : null,
                 unreadCount,
-                participants: users
+                participants: participantsWithStatus
             });
         }
         res.status(200).json({ message: "Conversation fetched successfully", result });
@@ -140,8 +146,13 @@ exports.startConversation = async (req, res) => {
                 const pUserIds = allParticipants.map(p => p.userId);
                 const users = await User.findAll({
                     where: { id: pUserIds },
-                    attributes: ['id', 'username', 'profilePicture']
+                    attributes: ['id', 'username', 'profilePicture', 'lastSeen']
                 });
+
+                const participantsWithStatus = users.map(u => ({
+                    ...u.toJSON(),
+                    isOnline: isUserOnline(u.id)
+                }));
 
                 return res.status(200).json({ 
                     message: "Conversation found", 
@@ -149,7 +160,7 @@ exports.startConversation = async (req, res) => {
                         conversationId: targetConvoId,
                         lastMessage: lastMessage ? { content: lastMessage.content, createdAt: lastMessage.createdAt } : null,
                         unreadCount,
-                        participants: users
+                        participants: participantsWithStatus
                     } 
                 });
             }
@@ -165,8 +176,13 @@ exports.startConversation = async (req, res) => {
 
         const newUsers = await User.findAll({
             where: { id: [userId1, userId2] },
-            attributes: ['id', 'username', 'profilePicture']
+            attributes: ['id', 'username', 'profilePicture', 'lastSeen']
         });
+
+        const newParticipantsWithStatus = newUsers.map(u => ({
+            ...u.toJSON(),
+            isOnline: isUserOnline(u.id)
+        }));
 
         return res.status(201).json({ 
             message: "Conversation created successfully", 
@@ -174,7 +190,7 @@ exports.startConversation = async (req, res) => {
                 conversationId: convo.id,
                 lastMessage: null,
                 unreadCount: 0,
-                participants: newUsers
+                participants: newParticipantsWithStatus
             } 
         });
 

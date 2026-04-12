@@ -3,7 +3,8 @@ import { socket } from '../Socket';
 import axios from 'axios';
 import SearchUser from './SearchUser';
 import "../styles/chat.css";
-const ChatList = ({ setActiveChat, activeChat }) => {
+
+const ChatList = ({ setActiveChat, activeChat, onlineUsers = [] }) => {
 
     const [chats, setChats] = useState([]);
 
@@ -42,6 +43,7 @@ const ChatList = ({ setActiveChat, activeChat }) => {
             <div className="chat-list-items">
                 {chats.map((chat) => {
                     const partner = chat.participants?.find(p => p.id !== userId);
+                    const isOnline = partner && onlineUsers.includes(partner.id);
                     return (
                         <div
                             key={chat.conversationId}
@@ -49,11 +51,14 @@ const ChatList = ({ setActiveChat, activeChat }) => {
                             onClick={() => setActiveChat(chat)}
                         >
                             {partner && (
-                                <img
-                                    src={partner.profilePicture || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}
-                                    alt="profile"
-                                    className="chat-item-avatar"
-                                />
+                                <div className="avatar-wrapper">
+                                    <img
+                                        src={partner.profilePicture || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}
+                                        alt="profile"
+                                        className="chat-item-avatar"
+                                    />
+                                    <span className={`status-dot ${isOnline ? 'online' : 'offline'}`}></span>
+                                </div>
                             )}
                             <div className="chat-item-content">
                                 <div className="chat-item-header">

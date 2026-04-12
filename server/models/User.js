@@ -25,6 +25,10 @@ const User = sequelize.define('User', {
         type: DataTypes.STRING,
         allowNull: true,
         defaultValue: 'https://cdn-icons-png.flaticon.com/512/149/149071.png'
+    },
+    lastSeen: {
+        type: DataTypes.DATE,
+        allowNull: true
     }
 })
 
